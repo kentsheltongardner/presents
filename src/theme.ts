@@ -67,6 +67,8 @@ export const Theme = {
         indicatorAlpha: 0.25,
         placeYes: PlaceYes,
         placeNo: PlaceNo,
+        select: White,
+        selectStroke: 0.07,
     },
     face: {
         eye: White,
@@ -136,7 +138,7 @@ export const Theme = {
         red: VignetteRed,
         yellowAt: 0.12,
         orangeAt: 0.42,
-        operation: 'multiply',
+        operation: 'overlay',
     },
     gate: {
         perCell: 4,
@@ -270,6 +272,7 @@ export const Theme = {
     },
     modal: {
         fade: 0.32,
+        hold: 0.5,
         fill: ModalFill,
         scrim: ModalScrim,
         shadow: ModalShadow,

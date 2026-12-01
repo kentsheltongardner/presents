@@ -54,15 +54,23 @@ function play(game: Game, dt: number): boolean {
     return false
 }
 
+export function modalDismissible(game: Game): boolean {
+    return game.modalShown > 0 && game.clock - game.modalShown >= Theme.modal.hold
+}
+
 function advanceModal(game: Game, dt: number): void {
     const wanted: ModalName | null = game.helpOpen ? 'help' : game.lost ? (game.lossScore >= VictoryScore ? 'victory' : 'loss') : null
     if (game.modal !== wanted) {
+        game.modalShown = 0
         game.modalAlpha = approach(game.modalAlpha, 0, dt)
         if (game.modalAlpha > 0) return
         game.modal = wanted
         return
     }
+    const shown = game.modalAlpha >= 1
     game.modalAlpha = approach(game.modalAlpha, wanted === null ? 0 : 1, dt)
+    if (wanted !== null && !shown && game.modalAlpha >= 1) game.modalShown = game.clock
+    if (wanted === null || game.modalAlpha < 1) game.modalShown = 0
 }
 
 function approach(current: number, target: number, dt: number): number {

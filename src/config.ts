@@ -68,5 +68,5 @@ export const ToyInterval = 3.6
 export const BoxInterval = 9.5
 export const MaxStep = 0.05
 
-export const PresentPoints = 3
+export const PresentPoints = 2
 export const VictoryScore = 2026
