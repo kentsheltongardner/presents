@@ -1,4 +1,8 @@
 import {
+    BoxConveyorHeight,
+    BoxConveyorWidth,
+    BoxConveyorX,
+    BoxConveyorY,
     PresentConveyorHeight,
     PresentConveyorWidth,
     PresentConveyorX,
@@ -51,10 +55,10 @@ export function evaluateDrag(game: Game): Placement {
     if (!drag) return empty
     const grab = drag.cells[drag.cellIndex]
     if (!grab) return empty
-    empty.anchorX = game.pointerX - grab.x
-    empty.anchorY = game.pointerY - grab.y
     const found = snapCell(game, game.pointerX, game.pointerY)
-    if (!found) return empty
+    // The box conveyor has no grid of its own. Snap only while the pointer is on an
+    // unfilled box; everywhere else the ghost stays centered on the cursor.
+    if (!found || looseBoxConveyor(game.pointerX, game.pointerY, found)) return centered(game, drag.cells)
     const snap = steadySnap(game, drag, grab, found)
     const anchorX = snap.x - grab.x
     const anchorY = snap.y - grab.y
@@ -65,6 +69,36 @@ export function evaluateDrag(game: Game): Placement {
         anchorY,
         snap,
     }
+}
+
+function centered(game: Game, cells: readonly Point[]): Placement {
+    const center = shapeCenter(cells)
+    return {
+        valid: false,
+        snapped: false,
+        anchorX: game.pointerX - center.x,
+        anchorY: game.pointerY - center.y,
+        snap: null,
+    }
+}
+
+function shapeCenter(cells: readonly Point[]): Point {
+    let minX = Infinity
+    let minY = Infinity
+    let maxX = -Infinity
+    let maxY = -Infinity
+    for (const cell of cells) {
+        if (cell.x < minX) minX = cell.x
+        if (cell.y < minY) minY = cell.y
+        if (cell.x + 1 > maxX) maxX = cell.x + 1
+        if (cell.y + 1 > maxY) maxY = cell.y + 1
+    }
+    return { x: (minX + maxX) / 2, y: (minY + maxY) / 2 }
+}
+
+function looseBoxConveyor(wx: number, wy: number, found: Snap): boolean {
+    if (found.kind === 'box') return false
+    return contains(wx, wy, BoxConveyorX, BoxConveyorY, BoxConveyorWidth, BoxConveyorHeight)
 }
 
 export function applyPlacement(game: Game, placement: Placement): void {

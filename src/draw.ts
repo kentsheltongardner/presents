@@ -69,6 +69,7 @@ export function render(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement,
     drawBelt(ctx, game.phase, BoxConveyorX, BoxConveyorY, BoxConveyorWidth, BoxConveyorHeight, 'y')
     drawBelt(ctx, game.phase, PresentConveyorX, PresentConveyorY, PresentConveyorWidth, PresentConveyorHeight, 'y')
     drawTable(ctx)
+    drawDropShadows(ctx, game)
     drawToyStop(ctx)
     drawBoxes(ctx, game)
     drawGate(ctx, game)
@@ -260,14 +261,23 @@ function pressesGate(game: Game, box: Box, x: number): boolean {
     return origin.y + box.h >= line - slop && origin.y <= line + slop
 }
 
-function drawBoxes(ctx: CanvasRenderingContext2D, game: Game): void {
-    const ordered = game.boxes.slice().sort((a, b) => boxOrigin(a, game.phase).y - boxOrigin(b, game.phase).y)
+function drawDropShadows(ctx: CanvasRenderingContext2D, game: Game): void {
     ctx.beginPath()
-    for (const box of ordered) {
+    for (const box of game.boxes) {
         const origin = boxOrigin(box, game.phase)
         addCastShadow(ctx, origin.x, origin.y, box.w, box.h)
     }
+    for (const toy of game.toys) {
+        if (toy.place === 'box') continue
+        const origin = toyOrigin(toy, game.phase, game.boxes)
+        if (!origin) continue
+        addToyShadow(ctx, toy.cells, origin.x, origin.y)
+    }
     fillShadow(ctx)
+}
+
+function drawBoxes(ctx: CanvasRenderingContext2D, game: Game): void {
+    const ordered = game.boxes.slice().sort((a, b) => boxOrigin(a, game.phase).y - boxOrigin(b, game.phase).y)
     for (const box of ordered) drawBox(ctx, game, box)
 }
 
@@ -313,15 +323,15 @@ function drawPresent(ctx: CanvasRenderingContext2D, game: Game, x: number, y: nu
     ctx.strokeStyle = Gold
     ctx.lineWidth = present.stroke
     ctx.strokeRect(x + present.inset, y + present.inset, w - present.inset * 2, h - present.inset * 2)
-    ctx.strokeStyle = present.ribbonColor
-    ctx.lineWidth = Math.min(present.ribbon, Math.min(w, h) * present.ribbonRatio)
-    ctx.beginPath()
-    ctx.moveTo(x, y + h / 2)
-    ctx.lineTo(x + w, y + h / 2)
-    ctx.moveTo(x + w / 2, y)
-    ctx.lineTo(x + w / 2, y + h)
-    ctx.stroke()
     drawPresentFace(ctx, game, x, y, w, h, id)
+    const span = Math.min(w, h)
+    const band = Math.max(Math.min(present.ribbon, span * present.ribbonRatio), present.mouthStroke * span)
+    ctx.save()
+    ctx.globalAlpha = 1
+    ctx.fillStyle = present.ribbonColor
+    ctx.fillRect(x, y + (h - band) / 2, w, band)
+    ctx.fillRect(x + (w - band) / 2, y, band, h)
+    ctx.restore()
 }
 
 function drawPresentFace(ctx: CanvasRenderingContext2D, game: Game, x: number, y: number, w: number, h: number, id: number): void {
@@ -350,19 +360,12 @@ function drawPresentFace(ctx: CanvasRenderingContext2D, game: Game, x: number, y
 }
 
 function drawLooseToys(ctx: CanvasRenderingContext2D, game: Game): void {
-    const loose: { toy: Toy; x: number; y: number }[] = []
     for (const toy of game.toys) {
         if (toy.place === 'box') continue
         const origin = toyOrigin(toy, game.phase, game.boxes)
         if (!origin) continue
-        loose.push({ toy, x: origin.x, y: origin.y })
-    }
-    ctx.beginPath()
-    for (const item of loose) addToyShadow(ctx, item.toy.cells, item.x, item.y)
-    fillShadow(ctx)
-    for (const item of loose) {
-        drawToy(ctx, item.toy.cells, item.x, item.y, item.toy.color)
-        drawFace(ctx, item.toy.cells, item.x, item.y, gazeOf(game, item.toy.id), item.toy.faceCell, worryOf(item.toy, item))
+        drawToy(ctx, toy.cells, origin.x, origin.y, toy.color)
+        drawFace(ctx, toy.cells, origin.x, origin.y, gazeOf(game, toy.id), toy.faceCell, worryOf(toy, origin))
     }
 }
 
@@ -642,7 +645,7 @@ function drawLoss(ctx: CanvasRenderingContext2D, game: Game): void {
         { size: loss.scoreSize, spaceBefore: loss.scoreGap },
         { size: loss.secretSize, spaceBefore: frame.blockGap },
     ], { size: loss.hintSize, spaceBefore: frame.beforeHint })
-    const placed = pinModal(layout.width, layout.height, loss.clearance)
+    const placed = pinModal(layout.width, layout.height)
     drawModalPanel(ctx, placed.x, placed.y, layout.width, layout.height)
     const cx = placed.x + layout.width / 2
     ctx.textAlign = 'center'
@@ -702,7 +705,7 @@ function drawVictory(ctx: CanvasRenderingContext2D): void {
     const blocks: ModalBlock[] = [{ size: victory.bodySize, spaceBefore: frame.afterRule }]
     for (let i = 0; i < Gifts.length; i++) blocks.push({ size: victory.listSize, spaceBefore: listGap })
     const layout = layoutModal(content, victory.titleSize, blocks, { size: victory.hintSize, spaceBefore: frame.beforeHint })
-    const placed = pinModal(layout.width, layout.height, victory.clearance)
+    const placed = pinModal(layout.width, layout.height)
     drawModalPanel(ctx, placed.x, placed.y, layout.width, layout.height)
     const cx = placed.x + layout.width / 2
     ctx.textAlign = 'center'
@@ -761,7 +764,7 @@ function drawHelp(ctx: CanvasRenderingContext2D): void {
         spaceBefore: i === 0 ? frame.afterRule : lineGap,
     }))
     const layout = layoutModal(content, help.titleSize, blocks, { size: help.hintSize, spaceBefore: frame.beforeHint })
-    const placed = pinModal(layout.width, layout.height, help.clearance)
+    const placed = pinModal(layout.width, layout.height)
     drawModalPanel(ctx, placed.x, placed.y, layout.width, layout.height)
     const cx = placed.x + layout.width / 2
     ctx.textAlign = 'center'
@@ -816,10 +819,10 @@ function blockCenter(layout: ModalLayout, index: number): number {
     return layout.blockY[index] ?? 0
 }
 
-function pinModal(width: number, height: number, clearance: number): { x: number; y: number } {
+function pinModal(width: number, height: number): { x: number; y: number } {
     return {
         x: (GridWidth - width) / 2,
-        y: Math.min((GridHeight - height) / 2, ButtonsY - height - clearance),
+        y: (GridHeight - height) / 2,
     }
 }
 

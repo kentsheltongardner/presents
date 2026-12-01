@@ -296,7 +296,6 @@ export const Theme = {
         padBottom: 0.18,
     },
     loss: {
-        clearance: 0.08,
         titleSize: 0.48,
         bodySize: 0.22,
         scoreLabelSize: 0.16,
@@ -306,7 +305,6 @@ export const Theme = {
         hintSize: 0.18,
     },
     victory: {
-        clearance: 0.08,
         titleSize: 0.44,
         bodySize: 0.2,
         listSize: 0.2,
@@ -315,7 +313,6 @@ export const Theme = {
         hintSize: 0.18,
     },
     help: {
-        clearance: 0.08,
         titleSize: 0.4,
         bodySize: 0.21,
         leading: 0.32,
