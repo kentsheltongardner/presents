@@ -3,27 +3,39 @@ import { BeltSpeed, GridHeight, pace, PresentConveyorY, ToyConveyorWidth, ToyCon
 import { boxOrigin, parkBox, parkToy, type Box, type Toy } from './model.js'
 import type { Game } from './state.js'
 
-// Phase stays in [0, 1). Riding homes advance by the whole cells the belt travels,
-// so a piece at integer home H is exactly at world H + phase, forever.
-// A parked piece keeps that integer. The next time phase wraps, the grid line
-// lies on its home again and it rides if the cell ahead is clear.
+// Phase stays in [0, 1). A riding piece at integer home H is drawn at H + phase,
+// so advancing a whole slat adds 1 to the home and wraps the phase. A parked piece
+// keeps its integer until a slat line arrives and the cell ahead is clear; joining
+// earlier would skip it forward by the current phase. Stacks join front to back,
+// and a frame that crosses several slat lines joins them on the first line so they
+// ride the lines after that instead of being left a slat behind for each one.
 
-export function stepBelt(game: Game, dt: number): number {
-    game.phase += BeltSpeed * pace(game.gameTime) * game.beltRate * dt
-    let carry = 0
-    if (game.phase >= 1) {
-        carry = Math.floor(game.phase)
-        game.phase -= carry
+export function advanceBelts(game: Game, dt: number): void {
+    const speed = BeltSpeed * pace(game.gameTime) * game.beltRate
+    if (!(speed > 0) || !(dt > 0)) return
+    let phaseLeft = speed * dt
+    while (phaseLeft > 1e-12) {
+        const waitingToyIds = new Set(game.toys.filter(toy => toy.place === 'belt' && !toy.riding).map(toy => toy.id))
+        const waitingBoxIds = new Set(game.boxes.filter(box => !box.riding).map(box => box.id))
+        const room = 1 - game.phase
+        const step = Math.min(phaseLeft, room)
+        if (!(step > 0)) break
+        game.phase += step
+        phaseLeft -= step
+        const crossed = game.phase >= 1 - 1e-9
+        if (crossed) {
+            game.phase = 0
+            for (const toy of game.toys) {
+                if (toy.place === 'belt' && toy.riding) toy.gx += 1
+            }
+            for (const box of game.boxes) {
+                if (box.riding) box.gy += 1
+            }
+        }
+        resolveBeltToys(game)
+        resolveBoxes(game)
+        if (crossed) catchWaiting(game, waitingToyIds, waitingBoxIds)
     }
-    if (game.phase < 1e-12) game.phase = 0
-    if (carry === 0) return 0
-    for (const toy of game.toys) {
-        if (toy.place === 'belt' && toy.riding) toy.gx += carry
-    }
-    for (const box of game.boxes) {
-        if (box.riding) box.gy += carry
-    }
-    return carry
 }
 
 export function resolveBeltToys(game: Game): void {
@@ -44,20 +56,18 @@ export function resolveBoxes(game: Game): void {
     }
 }
 
-export function catchWaiting(
-    game: Game,
-    carry: number,
-    waitingToyIds: ReadonlySet<number>,
-    waitingBoxIds: ReadonlySet<number>,
-): void {
-    if (carry <= 0) return
-    for (const toy of game.toys) {
-        if (!waitingToyIds.has(toy.id) || toy.place !== 'belt' || toy.riding) continue
+function catchWaiting(game: Game, waitingToyIds: ReadonlySet<number>, waitingBoxIds: ReadonlySet<number>): void {
+    // The piece in front has to start first. Once it is riding it is no longer an
+    // obstacle, and the one parked against it can leave on this same slat.
+    const toys = game.toys.filter(toy => waitingToyIds.has(toy.id) && toy.place === 'belt' && !toy.riding)
+    toys.sort((a, b) => b.gx - a.gx)
+    for (const toy of toys) {
         if (maxBeltAnchorX(game, toy) <= toy.gx) continue
         toy.riding = true
     }
-    for (const box of game.boxes) {
-        if (!waitingBoxIds.has(box.id) || box.riding) continue
+    const boxes = game.boxes.filter(box => waitingBoxIds.has(box.id) && !box.riding)
+    boxes.sort((a, b) => b.gy - a.gy)
+    for (const box of boxes) {
         if (maxBoxAnchorY(game, box) <= box.gy) continue
         box.riding = true
     }

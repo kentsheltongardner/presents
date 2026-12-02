@@ -2,7 +2,7 @@ import { stopHold } from './audio.js'
 import { PresentConveyorHeight, PresentConveyorY, VictoryScore } from './config.js'
 import { bankEnergy, startPayout, stepEnergy } from './energy.js'
 import { boxOrigin } from './model.js'
-import { catchWaiting, resolveBeltToys, resolveBoxes, stepBelt } from './belts.js'
+import { advanceBelts } from './belts.js'
 import { boxConveyorEmpty, spawnBox, spawnToy } from './spawn.js'
 import type { Game, ModalName } from './state.js'
 import { Theme } from './theme.js'
@@ -20,14 +20,7 @@ export function tick(game: Game, dt: number): boolean {
 
 function play(game: Game, dt: number): boolean {
     game.gameTime += dt
-    const waitingToyIds = new Set(game.toys.filter(toy => toy.place === 'belt' && !toy.riding).map(toy => toy.id))
-    const waitingBoxIds = new Set(game.boxes.filter(box => !box.riding).map(box => box.id))
-    const carry = stepBelt(game, dt)
-    resolveBeltToys(game)
-    resolveBoxes(game)
-    catchWaiting(game, carry, waitingToyIds, waitingBoxIds)
-    resolveBeltToys(game)
-    resolveBoxes(game)
+    advanceBelts(game, dt)
     releasePayouts(game)
     collectPresents(game)
     if (game.gameTime >= game.nextToyTime) {
