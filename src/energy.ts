@@ -1,4 +1,4 @@
-import { playScore } from './audio.js'
+import { playChime, playScore } from './audio.js'
 import { PresentConveyorHeight, PresentConveyorY, ScoreWidth, ScoreX, ScoreY } from './config.js'
 import { boxOrigin, type Box, type Energy } from './model.js'
 import { presentAward } from './score.js'
@@ -115,7 +115,10 @@ function land(game: Game, mote: Energy, impact: boolean): void {
     mote.paid = true
     game.score += mote.points
     game.scoreGlow = 1
-    if (impact) burstImpact(game, mote)
+    if (impact) {
+        burstImpact(game, mote)
+        playChime()
+    }
 }
 
 function burstImpact(game: Game, mote: Energy): void {

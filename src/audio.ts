@@ -37,6 +37,14 @@ const ScoreSparkAt = 0.22
 const ScoreSparkDur = 0.5
 const ScoreSparkGain = 0.035
 
+const ChimeNotes = [1567.98, 1760, 1975.53, 2093, 2349.32]
+const ChimeFifth = 1.5
+const ChimeDur = 0.42
+const ChimeGain = 0.05
+const ChimeFifthAt = 0.012
+const ChimeFifthGain = 0.35
+const ChimeFifthDur = 0.7
+
 const HoldNotes = [1567.98, 1975.53, 2349.32, 2793.83]
 const HoldLevel = 0.02
 const HoldAttack = 0.22
@@ -67,6 +75,7 @@ let holdGain: GainNode | null = null
 let holdVoices: OscillatorNode[] = []
 let plinkTimer: number | null = null
 let thudNoise: AudioBuffer | null = null
+let chimeAt = 0
 
 function ensure(): AudioContext | null {
     if (failed) return null
@@ -173,6 +182,17 @@ export function playScore(): void {
         if (freq) bell(freq, now + i * ScoreStep, ScoreDur, ScoreGain)
     }
     bell(ScoreSpark, now + ScoreSparkAt, ScoreSparkDur, ScoreSparkGain)
+}
+
+export function playChime(): void {
+    const ctx = ensure()
+    if (!ctx) return
+    const freq = ChimeNotes[chimeAt % ChimeNotes.length] ?? ChimeNotes[0]
+    if (!freq) return
+    chimeAt++
+    const now = ctx.currentTime
+    bell(freq, now, ChimeDur, ChimeGain)
+    bell(freq * ChimeFifth, now + ChimeFifthAt, ChimeDur * ChimeFifthDur, ChimeGain * ChimeFifthGain)
 }
 
 export function startHold(): void {

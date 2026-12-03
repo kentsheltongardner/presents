@@ -85,6 +85,7 @@ export function render(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement,
     drawVignette(ctx)
     drawScoreCelebrate(ctx, game)
     drawSparkles(ctx, game, true)
+    drawSnow(ctx, game.clock)
     drawModals(ctx, game)
     ctx.restore()
 }
@@ -609,6 +610,114 @@ function drawFloaters(ctx: CanvasRenderingContext2D, game: Game): void {
         ctx.fillText(floater.text, floater.x, y)
     }
     ctx.globalAlpha = 1
+}
+
+const vortexX = [0, 0, 0]
+const vortexY = [0, 0, 0]
+const curled = { x: 0, y: 0 }
+
+function drawSnow(ctx: CanvasRenderingContext2D, time: number): void {
+    const snow = Theme.snow
+    // Integrated, so a flurry changes speed without jumping the flakes to a new place.
+    const gust = snowGustShift(time)
+    placeVortices(time)
+    ctx.save()
+    ctx.fillStyle = snow.color
+    for (let i = 0; i < snow.count; i++) {
+        const depth = unit(i + 1.7)
+        const heading = (unit(i + 2.2) - 0.5) * snow.spread
+        const speed = snow.fall * (0.7 + depth * 0.6) * (0.75 + unit(i + 3.1) * snow.speedSpread)
+        const drift = (unit(i + 5.5) - 0.32) * snow.wind * (0.65 + depth)
+        const vx = Math.sin(heading) * speed + drift
+        const vy = Math.cos(heading) * speed
+        const boost = snow.flurryBoost * (0.6 + depth * 0.55) * (0.7 + unit(i + 6.2) * 0.6)
+        const shear = (unit(i + 7.4) - 0.5) * 1.1
+        const flutter = snow.flutter * (0.45 + depth)
+        let x = unit(i + 8.3) * GridWidth + time * vx + Math.sin(heading + shear) * boost * gust
+        let y = unit(i + 13.9) * GridHeight + time * vy + Math.cos(heading + shear * 0.45) * boost * gust
+        x += Math.sin(time * (0.8 + unit(i + 1.1) * 1.5) + unit(i + 4.1) * Math.PI * 2) * flutter
+        y += Math.sin(time * (0.5 + unit(i + 2.8) * 1.2) + unit(i + 9.2) * Math.PI * 2) * flutter * 0.7
+        x = wrap(x, GridWidth)
+        y = wrap(y, GridHeight)
+        const curled = whirl(x, y, time, depth, gust)
+        const size = snow.sizeFar + (snow.size - snow.sizeFar) * depth
+        const alpha = snow.alphaFar + (snow.alpha - snow.alphaFar) * depth
+        ctx.globalAlpha = alpha * snow.haloAlpha
+        ctx.beginPath()
+        ctx.arc(curled.x, curled.y, size * snow.halo, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.globalAlpha = alpha
+        ctx.beginPath()
+        ctx.arc(curled.x, curled.y, size, 0, Math.PI * 2)
+        ctx.fill()
+    }
+    ctx.restore()
+}
+
+function placeVortices(time: number): void {
+    const snow = Theme.snow
+    for (let v = 0; v < snow.whorls; v++) {
+        const pace = 0.45 + unit(v + 8.1) * 0.9
+        vortexX[v] = wrap(unit(v + 1.3) * GridWidth + time * snow.whorlDrift * pace, GridWidth)
+        vortexY[v] = wrap(unit(v + 4.7) * GridHeight + time * snow.whorlDrift * 0.62 * (0.4 + unit(v + 2.4)), GridHeight)
+    }
+}
+
+function whirl(x: number, y: number, time: number, depth: number, gust: number): { x: number; y: number } {
+    const snow = Theme.snow
+    let ox = 0
+    let oy = 0
+    for (let v = 0; v < snow.whorls; v++) {
+        const radius = snow.whorl * (0.72 + unit(v + 0.4) * 0.55)
+        const dx = wrapDelta(x - (vortexX[v] ?? x), GridWidth)
+        const dy = wrapDelta(y - (vortexY[v] ?? y), GridHeight)
+        const dist = Math.hypot(dx, dy)
+        const falloff = Math.exp(-(dist * dist) / (radius * radius)) * (dist / (dist + radius * 0.4))
+        const sign = v % 2 === 0 ? 1 : -1
+        const spin = sign * (snow.whorlSpin * time + snow.whorlGust * gust) + unit(v + 3.3) * Math.PI * 2
+        const ang = Math.atan2(dy, dx) + spin
+        const mag = falloff * snow.whorlPull * (0.55 + depth * 0.7)
+        const radial = Math.sin(spin * 0.65 + v) * 0.32
+        ox += (Math.cos(ang) * radial - Math.sin(ang)) * mag
+        oy += (Math.sin(ang) * radial + Math.cos(ang)) * mag
+    }
+    curled.x = wrap(x + ox, GridWidth)
+    curled.y = wrap(y + oy, GridHeight)
+    return curled
+}
+
+function snowGustShift(time: number): number {
+    const snow = Theme.snow
+    const a = snow.flurryA
+    const b = snow.flurryB
+    const c = snow.flurryC
+    const p = snow.flurryPhase
+    const q = snow.flurryPhaseB
+    // Integral of sin(at) * sin(bt + p) * sin(ct + q). The product peaks only when the three line up.
+    return 0.25 * (
+        sineIntegral(time, a + b - c, p - q)
+        + sineIntegral(time, -a + b + c, p + q)
+        + sineIntegral(time, a - b + c, q - p)
+        - sineIntegral(time, a + b + c, p + q)
+    )
+}
+
+function sineIntegral(time: number, freq: number, phase: number): number {
+    return -Math.cos(freq * time + phase) / freq
+}
+
+function unit(n: number): number {
+    const x = Math.sin(n * 127.1 + 311.7) * 43758.5453
+    return x - Math.floor(x)
+}
+
+function wrap(value: number, span: number): number {
+    return value - Math.floor(value / span) * span
+}
+
+function wrapDelta(delta: number, span: number): number {
+    const wrapped = wrap(delta, span)
+    return wrapped > span / 2 ? wrapped - span : wrapped
 }
 
 function drawModals(ctx: CanvasRenderingContext2D, game: Game): void {
