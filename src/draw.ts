@@ -74,6 +74,7 @@ export function render(ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement,
     drawBoxes(ctx, game)
     drawGate(ctx, game)
     drawLooseToys(ctx, game)
+    drawSelection(ctx, game)
     drawSparkles(ctx, game, false)
     drawPresentAwards(ctx, game)
     drawFloaters(ctx, game)
@@ -399,6 +400,21 @@ function addToyShadow(ctx: CanvasRenderingContext2D, cells: readonly Point[], ox
 function fillShadow(ctx: CanvasRenderingContext2D): void {
     ctx.fillStyle = Theme.light.shadow
     ctx.fill()
+}
+
+function drawSelection(ctx: CanvasRenderingContext2D, game: Game): void {
+    const drag = game.drag
+    if (!drag) return
+    const toy = game.toys.find(item => item.id === drag.toyId)
+    if (!toy) return
+    const origin = toyOrigin(toy, game.phase, game.boxes)
+    if (!origin) return
+    const look = Theme.toy
+    if (!traceToy(ctx, toy.cells, origin.x, origin.y, look.inset, look.radius)) return
+    ctx.strokeStyle = look.select
+    ctx.lineWidth = look.selectStroke
+    ctx.lineJoin = 'round'
+    ctx.stroke()
 }
 
 function drawDrag(ctx: CanvasRenderingContext2D, game: Game): void {

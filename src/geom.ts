@@ -29,8 +29,14 @@ export function rotateCW(cells: readonly Point[]): Point[] {
     return spun.map(cell => ({ x: cell.x - minX, y: cell.y - minY }))
 }
 
+// Cells are half-open, so a shared edge is not an overlap. The belt phase is added
+// onto each origin on its own, and that sum lands a fraction past the edge on some
+// frames. Without this margin the placement ghost flashes blocked beside a toy
+// that it is only touching.
+const Touch = 1e-4
+
 export function rangesOverlap(a0: number, a1: number, b0: number, b1: number): boolean {
-    return a0 < b1 && b0 < a1
+    return a0 + Touch < b1 && b0 + Touch < a1
 }
 
 export function cellsOverlap(

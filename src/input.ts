@@ -1,5 +1,6 @@
 import { playSelect, primeAudio, startHold, stopHold } from './audio.js'
 import { MaxBeltRate, MinBeltRate } from './config.js'
+import { modalDismissible } from './game.js'
 import { cloneCells, rotateCW } from './geom.js'
 import { hitFast, hitHelp, hitRestart, hitSlow } from './hits.js'
 import { startMusic } from './music.js'
@@ -30,23 +31,23 @@ export function bindInput(canvas: HTMLCanvasElement, view: View, game: Game): vo
         if (event.button !== 0) return
         event.preventDefault()
         if (game.lost && !game.helpOpen) {
-            resetGame(game)
+            if (modalDismissible(game)) resetGame(game)
             refreshCursor(canvas, game)
             return
         }
         if (hitHelp(game.pointerX, game.pointerY)) {
-            game.helpOpen = !game.helpOpen
+            if (!game.helpOpen || modalDismissible(game)) game.helpOpen = !game.helpOpen
             refreshCursor(canvas, game)
             return
         }
         if (game.modalAlpha > 0) {
             const onButton = hitRestart(game.pointerX, game.pointerY) || hitSlow(game.pointerX, game.pointerY) || hitFast(game.pointerX, game.pointerY)
             if (!onButton) {
-                if (game.helpOpen) game.helpOpen = false
+                if (game.helpOpen && modalDismissible(game)) game.helpOpen = false
                 refreshCursor(canvas, game)
                 return
             }
-            if (game.helpOpen) game.helpOpen = false
+            if (game.helpOpen && modalDismissible(game)) game.helpOpen = false
         }
         if (hitRestart(game.pointerX, game.pointerY)) {
             resetGame(game)
@@ -174,7 +175,7 @@ function refreshCursor(canvas: HTMLCanvasElement, game: Game): void {
         return
     }
     if (game.lost && !game.helpOpen) {
-        canvas.style.cursor = 'pointer'
+        canvas.style.cursor = modalDismissible(game) ? 'pointer' : 'default'
         return
     }
     if (hitRestart(game.pointerX, game.pointerY) || hitHelp(game.pointerX, game.pointerY) || (game.beltRate < MaxBeltRate && hitFast(game.pointerX, game.pointerY)) || (game.beltRate > MinBeltRate && hitSlow(game.pointerX, game.pointerY))) {

@@ -2,7 +2,7 @@ import { stopHold } from './audio.js'
 import { PresentConveyorHeight, PresentConveyorY, VictoryScore } from './config.js'
 import { bankEnergy, startPayout, stepEnergy } from './energy.js'
 import { boxOrigin } from './model.js'
-import { catchWaiting, resolveBeltToys, resolveBoxes, stepBelt } from './belts.js'
+import { advanceBelts } from './belts.js'
 import { boxConveyorEmpty, spawnBox, spawnToy } from './spawn.js'
 import type { Game, ModalName } from './state.js'
 import { Theme } from './theme.js'
@@ -20,14 +20,7 @@ export function tick(game: Game, dt: number): boolean {
 
 function play(game: Game, dt: number): boolean {
     game.gameTime += dt
-    const waitingToyIds = new Set(game.toys.filter(toy => toy.place === 'belt' && !toy.riding).map(toy => toy.id))
-    const waitingBoxIds = new Set(game.boxes.filter(box => !box.riding).map(box => box.id))
-    const carry = stepBelt(game, dt)
-    resolveBeltToys(game)
-    resolveBoxes(game)
-    catchWaiting(game, carry, waitingToyIds, waitingBoxIds)
-    resolveBeltToys(game)
-    resolveBoxes(game)
+    advanceBelts(game, dt)
     releasePayouts(game)
     collectPresents(game)
     if (game.gameTime >= game.nextToyTime) {
@@ -54,15 +47,23 @@ function play(game: Game, dt: number): boolean {
     return false
 }
 
+export function modalDismissible(game: Game): boolean {
+    return game.modalShown > 0 && game.clock - game.modalShown >= Theme.modal.hold
+}
+
 function advanceModal(game: Game, dt: number): void {
     const wanted: ModalName | null = game.helpOpen ? 'help' : game.lost ? (game.lossScore >= VictoryScore ? 'victory' : 'loss') : null
     if (game.modal !== wanted) {
+        game.modalShown = 0
         game.modalAlpha = approach(game.modalAlpha, 0, dt)
         if (game.modalAlpha > 0) return
         game.modal = wanted
         return
     }
+    const shown = game.modalAlpha >= 1
     game.modalAlpha = approach(game.modalAlpha, wanted === null ? 0 : 1, dt)
+    if (wanted !== null && !shown && game.modalAlpha >= 1) game.modalShown = game.clock
+    if (wanted === null || game.modalAlpha < 1) game.modalShown = 0
 }
 
 function approach(current: number, target: number, dt: number): number {

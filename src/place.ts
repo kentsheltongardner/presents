@@ -342,6 +342,9 @@ function chooseBelt(game: Game, cells: readonly Point[], grab: Point, ignoreId: 
     if (held.length > 0) return rightmost(held)
     const behind = candidates.filter(snap => snap.x <= game.pointerX + 1e-6)
     if (behind.length > 0) return rightmost(behind)
+    // A fitting cell just ahead of the pointer still beats the blocked cell under it.
+    // Falling through used to show red for a frame whenever that cell slid past the cursor.
+    if (candidates.length > 0) return nearest(candidates, game.pointerX)
     const fallbackAt = parkedLanding(game, cells, natural, homeY, ignoreId)
     return beltPose(natural, homeY, grab, fallbackAt !== null, phase, fallbackAt ?? natural)
 }
@@ -363,6 +366,19 @@ function rightmost(snaps: Snap[]): Snap {
     let best = snaps[0]
     for (const snap of snaps) {
         if (!best || snap.x > best.x) best = snap
+    }
+    return best ?? snaps[0]!
+}
+
+function nearest(snaps: Snap[], pointerX: number): Snap {
+    let best = snaps[0]
+    let bestDist = best ? Math.abs(best.x - pointerX) : Infinity
+    for (const snap of snaps) {
+        const dist = Math.abs(snap.x - pointerX)
+        if (!best || dist < bestDist) {
+            best = snap
+            bestDist = dist
+        }
     }
     return best ?? snaps[0]!
 }

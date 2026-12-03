@@ -16,6 +16,7 @@ export type Game = {
     lossScore: number
     modal: ModalName | null
     modalAlpha: number
+    modalShown: number
     nextId: number
     nextToyTime: number
     nextBoxTime: number
@@ -49,6 +50,7 @@ export function createGame(): Game {
         lossScore: 0,
         modal: null,
         modalAlpha: 0,
+        modalShown: 0,
         nextId: 1,
         nextToyTime: 0,
         nextBoxTime: 0,
@@ -81,6 +83,7 @@ export function resetGame(game: Game): void {
     game.beltRate = MinBeltRate
     game.lost = false
     game.helpOpen = false
+    game.modalShown = 0
     game.nextId = 1
     game.nextToyTime = ToyInterval
     game.nextBoxTime = 8
